@@ -103,7 +103,7 @@ const timeUniform = gl.getUniformLocation(program, "time");
 function render() {
     gl.uniform1f(timeUniform, performance.now() / 1000.0);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-    // requestAnimationFrame(render);
+    requestAnimationFrame(render); // comment out this for static bg
 }
 
 render();
