@@ -34,21 +34,25 @@ const staticFragmentShaderSource = `
     }
 `;
 const fragmentShaderSource = `
+    #ifdef GL_FRAGMENT_PRECISION_HIGH
+    precision highp float;
+    #else
     precision mediump float;
-    varying vec2 uv;
-    uniform float time;
-    
-    float random(vec2 st) {
-        return fract(sin(dot(st.xy, vec2(12.9898,78.233))) * 43758.5453123);
+    #endif
+    uniform float time; // frame counter, wrapped in JS so it stays small
+
+    // sin-free hash (Dave Hoskins): stays uniform and doesn't drift, and time
+    // is a separate input instead of a diagonal offset on the position
+    float hash13(vec3 p3) {
+        p3 = fract(p3 * 0.1031);
+        p3 += dot(p3, p3.zyx + 31.32);
+        return fract((p3.x + p3.y) * p3.z);
     }
-    
+
     void main() {
-        float grain = random(uv + time) * 0.52; // animated Adjust 0.6 for stronger effect
-        // float grain = random(uv) * 0.62; // static
-        // vec3 colorNoise = vec3(random(uv + time * 0.9), random(uv + time * 1.1), random(uv + time * 1.3));
+        float grain = hash13(vec3(gl_FragCoord.xy, time)) * 0.52; // animated Adjust 0.6 for stronger effect
 
         gl_FragColor = vec4(vec3(grain), 1.0);
-        // gl_FragColor = vec4(colorNoise, 1.0);
     }
 `;
 const fragmentShaderSource2 = `
@@ -100,8 +104,12 @@ gl.vertexAttribPointer(positionAttribute, 2, gl.FLOAT, false, 0, 0);
 
 const timeUniform = gl.getUniformLocation(program, "time");
 
+let frame = 0;
+
 function render() {
-    gl.uniform1f(timeUniform, performance.now() / 1000.0);
+    // wrap so the hash input never grows large enough to lose precision
+    frame = (frame + 1) % 1024;
+    gl.uniform1f(timeUniform, frame);
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     requestAnimationFrame(render); // comment out this for static bg
 }
